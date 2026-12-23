@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920,height=1080">
+<title>Home</title>
+<style>
+  :root{--ink:#eef3fb;--muted:#8fa0b8;--line:rgba(255,255,255,.12);--focus:#ffd24a}
+  *{box-sizing:border-box}
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0a0f1a;color:var(--ink);
+    font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;-webkit-user-select:none;user-select:none}
+  svg{display:block}
+  #wall{position:fixed;inset:0;z-index:0;transition:background 1.2s}
+  /* engraved clock: same hue as wallpaper, bevel only, no date */
+  .clock{position:fixed;top:30px;left:0;right:0;text-align:center;z-index:2;font-weight:800;font-size:128px;letter-spacing:8px;
+    color:rgba(255,255,255,.06);text-shadow:0 3px 2px rgba(255,255,255,.10),0 -3px 3px rgba(0,0,0,.55)}
+  .topleft,.topright{position:fixed;top:28px;display:flex;gap:14px;z-index:6}
+  .topleft{left:34px}.topright{right:34px}  /* symmetric with the top-left corner */
+  .ic{position:relative;width:52px;height:52px;border-radius:14px;display:grid;place-items:center;background:rgba(0,0,0,.3);border:1px solid var(--line);color:#fff;font-size:22px;font-weight:700;cursor:pointer}
+  .ic.rnd{border-radius:50%}.ic.ava{background:linear-gradient(135deg,#5ea0ff,#8d6cff);color:#07101f;border:none}
+  .ic svg{width:26px;height:26px}
+  .nbadge{position:absolute;top:-5px;right:-5px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#e5484d;color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;border:2px solid #0a0f1a}
+  /* real input name, shown only while an input is focused */
+  .inlabel{position:fixed;top:92px;left:34px;font-size:24px;color:var(--ink);background:rgba(0,0,0,.45);border:1px solid var(--line);padding:7px 14px;border-radius:12px;z-index:7;display:none}
+  .inlabel.on{display:block}
+  /* focused menu-button name, mirror of the input label on the right */
+  .menulabel{position:fixed;top:92px;right:34px;font-size:24px;color:var(--ink);background:rgba(0,0,0,.45);border:1px solid var(--line);padding:7px 14px;border-radius:12px;z-index:7;display:none}
+  .menulabel.on{display:block}
+  /* focused app name, bottom-center, engraved like the clock but half size */
+  .caption{position:fixed;bottom:36px;left:0;right:0;text-align:center;z-index:4;font-weight:800;font-size:64px;letter-spacing:4px;
+    color:rgba(255,255,255,.06);text-shadow:0 2px 1px rgba(255,255,255,.10),0 -2px 2px rgba(0,0,0,.55);display:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 30px}
+  .caption.on{display:block}
+  /* spinner shown immediately while the home reloads after a save */
+  .spinner{position:fixed;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border:5px solid rgba(255,255,255,.15);border-top-color:var(--accent);border-radius:50%;z-index:9;display:none;animation:spin .7s linear infinite}
+  .spinner.on{display:block}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  /* rounded focus ring (box-shadow follows each element's border-radius, unlike outline) */
+  .focus{box-shadow:0 0 0 4px var(--focus),0 0 0 12px rgba(255,210,74,.2);transition:box-shadow .08s}
+  /* instant click/Enter feedback: the launch goes through HBC (a shell per call) and is not
+     instant, so the tile pulses and a light veil shows at once — the action feels immediate */
+  @keyframes actpulse{0%{transform:scale(1)}35%{transform:scale(.9)}100%{transform:scale(1.03)}}
+  .activating{animation:actpulse .26s ease-out;filter:brightness(1.45)}
+  @keyframes actglow{0%{filter:brightness(1)}40%{filter:brightness(1.9)}100%{filter:brightness(1.45)}}
+  .ritem.activating{animation-name:actglow}   /* a ring item is placed by its transform: glow only, never scale */
+  #launchveil{position:fixed;inset:0;z-index:60;pointer-events:none;opacity:0;transition:opacity .1s;
+    background:radial-gradient(120% 120% at 50% 50%,rgba(94,160,255,.10),rgba(0,0,0,.42))}
+  #launchveil.on{opacity:1}
+  /* first-run coach mark: a hand-drawn arrow pointing at the Customize button. Shown until the
+     popup has been opened once (or a layout has been saved). Slides down while a menu button is
+     focused, so it never covers that button's name label. */
+  /* a platform's notice: one line saying what the owner must do before the launcher can work fully.
+     Under the clock: the bottom of the screen is where the focused app's name is written. */
+  .notice{position:fixed;z-index:5;left:50%;top:176px;transform:translateX(-50%);max-width:1500px;padding:14px 26px;border-radius:14px;
+    background:rgba(10,15,26,.82);color:#fff;font-size:26px;text-align:center;pointer-events:none;display:none}
+  .notice.on{display:block}
+  .coach{position:fixed;z-index:5;width:140px;height:130px;pointer-events:none;display:none;transition:transform .15s}
+  .coach.on{display:block}.coach.low{transform:translateY(58px)}
+  .coach svg{position:absolute;left:0;top:0;overflow:visible;color:var(--focus);filter:drop-shadow(0 2px 3px rgba(0,0,0,.6));animation:coachbob 1.6s ease-in-out infinite}
+  .coach .ctext{position:absolute;right:136px;top:98px;white-space:nowrap;font-size:30px;font-weight:700;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.7)}
+  @keyframes coachbob{50%{transform:translate(-5px,4px)}}
+  /* right column: 4 remote-shortcut buttons, full height */
+  .shortcuts{position:fixed;top:0;right:0;bottom:0;width:168px;display:flex;flex-direction:column;gap:18px;padding:0 18px;justify-content:center;z-index:5}
+  .sc{width:132px;height:132px;flex:0 0 auto;border-radius:22px;position:relative;display:grid;place-items:center;color:#fff;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);overflow:visible}
+  .sc.empty{background:transparent;border-style:dashed;border-color:rgba(255,255,255,.28)}
+  .sc .ai{width:104px;height:104px;object-fit:contain}
+  .sc .lg{font-size:56px;font-weight:800}
+  /* special-key icon: white rounded pill with the brand wordmark */
+  .keypill{display:inline-block;background:#fff;border-radius:8px;padding:6px 11px;font-weight:800;letter-spacing:.2px;white-space:nowrap;line-height:1;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+  /* overlaid as a badge, overflowing the app button at bottom-left */
+  .keypill.badge{position:absolute;bottom:7px;left:-7px;font-size:16px;padding:5px 10px;z-index:3}
+  /* quick-access number badge on a center tile (same pill style), lazily added */
+  .numbadge{position:absolute;bottom:7px;left:7px;font-size:15px;padding:4px 9px;color:#06101f;z-index:3}
+  /* center grid of apps + folders */
+  .main{position:fixed;left:0;right:190px;top:200px;bottom:60px;display:grid;place-items:center;z-index:3}
+  .grid{display:grid;gap:24px;justify-content:center;justify-items:center}
+  /* square app slots so real icons read clearly */
+  .tile{width:150px;height:150px;border-radius:24px;display:grid;place-items:center;color:#fff;border:1px solid rgba(255,255,255,.15);overflow:hidden;position:relative;background:#1b2436}
+  .tile .ai{width:108px;height:108px;object-fit:contain}
+  .tile .lg{font-size:56px;font-weight:800}
+  .folder{border-style:dashed}
+  .folder .fname{position:absolute;bottom:7px;left:0;right:0;text-align:center;font-size:13px;color:#fff;text-shadow:0 1px 3px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}
+  .folder .fi{margin-bottom:10px}
+  /* Secret-of-Mana ring overlay for folders */
+  .ov{position:fixed;inset:0;background:rgba(4,7,12,.72);backdrop-filter:blur(4px);display:none;z-index:10}
+  .ov.on{display:block}
+  .ringwrap{position:fixed;left:calc(50% - 170px);top:50%;width:0;height:0;will-change:transform,opacity}
+  .ritem{position:absolute;left:0;top:0;width:150px;height:150px;border-radius:26px;display:grid;place-items:center;color:#fff;
+    border:1px solid rgba(255,255,255,.18);overflow:hidden;will-change:transform,opacity}
+  .ritem .ai{width:96px;height:96px;object-fit:contain}.ritem .lg{font-size:60px;font-weight:800}
+  .ritem.sel{box-shadow:0 0 0 5px var(--focus),0 0 0 13px rgba(255,210,74,.22)}
+  /* editor-activation popup: ephemeral backend + one-time password + QR */
+  .popup{position:fixed;inset:0;background:rgba(4,7,12,.8);backdrop-filter:blur(5px);display:none;place-items:center;z-index:20}
+  .popup.on{display:grid}
+  .pcard{background:#0e1626;border:1px solid var(--line);border-radius:26px;padding:48px 56px;display:flex;gap:48px;align-items:center}
+  .pcard h3{margin:0 0 14px;font-size:48px}.pcard p{margin:10px 0;color:var(--muted);font-size:28px}
+  .pcard .url{font-family:ui-monospace,Menlo,monospace;font-size:26px;color:#9fe0b0}
+  .pcard .pw{font-family:ui-monospace,Menlo,monospace;font-size:64px;letter-spacing:12px;color:var(--focus);margin:14px 0}
+  .pcard canvas{border-radius:16px;background:#fff;padding:16px}
+  .srv{display:inline-flex;align-items:center;gap:12px;font-size:26px;color:#7ee0a0;margin-top:20px}
+  .srv .dot{width:11px;height:11px;border-radius:50%;background:#3ddc84;box-shadow:0 0 9px #3ddc84;animation:pulse 1.2s infinite}
+  .srv .dot.starting{background:#ffb84d;box-shadow:0 0 9px #ffb84d}
+  @keyframes pulse{50%{opacity:.4}}
+</style>
+</head>
+<body>
+<div id="wall"></div>
+<div class="clock" id="clock">--:--</div>
+<div class="topleft" id="inputs"></div>
+<div class="inlabel" id="inlabel"></div>
+<div class="menulabel" id="menulabel"></div>
+<div class="caption" id="caption"></div>
+<div class="spinner" id="spinner"></div>
+<div class="topright" id="menu"></div>
+<div class="notice" id="notice"></div>
+<div class="coach" id="coach"><svg viewBox="0 0 140 130" width="140" height="130" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 118C30 60 80 40 118 12"/><path d="M118 12l-19.8 2.9M118 12l-8.6 18"/></svg><div class="ctext">Customize your Home</div></div>
+<div class="shortcuts" id="shortcuts"></div>
+<div class="main"><div class="grid" id="grid"></div></div>
+<div class="ov" id="ov"><div class="ringwrap" id="ringwrap"></div></div>
+<div class="popup" id="popup"><div class="pcard">
+  <img id="qr" alt="QR" width="300" height="300">
+  <div>
+    <h3>Customize</h3>
+    <div class="url" id="purl"></div>
+    <p>One-time password</p>
+    <div class="pw" id="ppw">— — —</div>
+    <div class="srv"><span class="dot" id="srvdot"></span><span id="srvtxt">Active while open</span></div>
+  </div>
+</div></div>
+
+<script src="platform.js"></script>
+<script>
+// surface any runtime error on screen, in place of the clock (there is no console on a TV)
+window.onerror=function(m,src,l,c){try{document.getElementById('clock').textContent='ERR '+l+':'+String(m).slice(0,40);}catch(e){}return false;};
+const APP_BASE='__APP_BASE_ID__';   // every flavor of this app has an id starting with it
+// ---- Luna bridge (webOS). Resolves to {mock:true} in a desktop browser. ----
+function luna(uri,params){return new Promise((res,rej)=>{if(typeof PalmServiceBridge==='undefined')return res({mock:true});
+  try{var b=new PalmServiceBridge();b.onservicecallback=s=>{try{res(JSON.parse(s))}catch(e){rej(e)}};b.call(uri,JSON.stringify(params||{}));}catch(e){rej(e)}});}
+// What webOS refuses to a Dev Mode app (the app list, the input names, files outside the app…)
+// comes from PLATFORM, the layer of the flavor being built: see flavors/*/platform.js.
+// Launching is not refused, so it is done here, directly: about 60 ms, against some 4 s when it
+// had to wake a sleeping root service. The platform is only asked if the direct call fails.
+const AM_LAUNCH='luna://com.webos.applicationManager/launch';
+const launch=id=>luna(AM_LAUNCH,{id}).then(r=>(r&&r.returnValue)?r:PLATFORM.launchFallback(id),()=>PLATFORM.launchFallback(id));
+const INPUT_APP={HDMI_1:'com.webos.app.hdmi1',HDMI_2:'com.webos.app.hdmi2',HDMI_3:'com.webos.app.hdmi3',HDMI_4:'com.webos.app.hdmi4',TV:'com.webos.app.livetv'};
+
+// ---- Home-made SVG icon set (no emoji: webOS lacks many) ----
+const SVG={signal:'M5 18a9 9 0 0 1 14 0M8 18a5 5 0 0 1 8 0M12 18h.01',
+ gear:'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M4 6l2 2M18 16l2 2M2 12h3M19 12h3M4 18l2-2M18 8l2-2',
+ search:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.5-3.5',guide:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+ bell:'M6 9a6 6 0 0 1 12 0c0 6 3 6 3 9H3c0-3 3-3 3-9M10 21a2 2 0 0 0 4 0',tune:'M4 8h9M18 8h2M4 16h2M11 16h9M15 6v4M8 14v4',
+ person:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+ folder:'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+ film:'M4 4h16v16H4zM4 9h3M4 15h3M17 9h3M17 15h3M9 4v16M15 4v16',game:'M8 12h4M10 10v4M6 8h12a3 3 0 0 1 3 3v2a3 3 0 0 1-5 2l-1-1H9l-1 1a3 3 0 0 1-5-2v-2a3 3 0 0 1 3-3zM17 11v.01M19 13v.01',
+ tv:'M3 6h18v11H3zM8 21h8M12 17v4',music:'M9 18V6l11-2v12M9 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM20 16a2 2 0 1 1-4 0 2 2 0 0 1 4 0z',
+ tools:'M15 4a4 4 0 0 0-1 5l-9 9 2 2 9-9a4 4 0 0 0 5-1l-3-1-1-3z',flask:'M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3',
+ star:'M12 3l2.9 6 6.1.5-4.6 4 1.4 6-5.8-3.3L6.2 20l1.4-6L3 9.5l6.1-.5z',home:'M3 11l9-7 9 7M5 10v9h14v-9',
+ globe:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',play:'M8 5l12 7-12 7z',heart:'M12 20s-7-4.5-7-9a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 4.5-7 9-7 9z'};
+function icon(n,s){return `<svg viewBox="0 0 24 24" width="${s||24}" height="${s||24}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${(SVG[n]||'').split('M').filter(Boolean).map(p=>'<path d="M'+p+'"/>').join('')}</svg>`;}
+function keyIcon(txt,col,cls){return `<span class="keypill ${cls||''}" style="color:${col}">${txt}</span>`;}
+function sh(h,p){let n=parseInt(h.slice(1),16),r=Math.max(0,Math.min(255,(n>>16)+p)),g=Math.max(0,Math.min(255,(n>>8&255)+p)),b=Math.max(0,Math.min(255,(n&255)+p));return '#'+(1<<24|r<<16|g<<8|b).toString(16).slice(1);}
+const grad=c=>`linear-gradient(150deg,${c},${sh(c,-30)})`;
+
+// ---- Dynamic wallpaper: hue by season, brightness by time, angle by solar declination ----
+function seasonRGB(doy){const A=[[0,[232,238,250]],[80,[120,205,130]],[172,[95,150,235]],[266,[232,150,70]],[356,[232,238,250]]];
+  for(let i=0;i<A.length-1;i++){if(doy>=A[i][0]&&doy<=A[i+1][0]){const t=(doy-A[i][0])/(A[i+1][0]-A[i][0]);return A[i][1].map((v,k)=>Math.round(v+(A[i+1][1][k]-v)*t));}}return A[0][1];}
+function dynWall(date){date=date||new Date();const start=new Date(date.getFullYear(),0,0),doy=(date-start)/86400000;
+  const [r,g,b]=seasonRGB(doy),h=date.getHours()+date.getMinutes()/60;
+  const br=0.32+0.68*Math.max(0,Math.sin((h-6)/24*2*Math.PI)),decl=23.44*Math.sin(2*Math.PI*(doy-81)/365),ang=(135+decl).toFixed(1);
+  const tint=`rgba(${r},${g},${b},${(0.10+0.14*br).toFixed(2)})`;
+  const d1=`rgb(${(r*br*0.22)|0},${(g*br*0.22)|0},${(b*br*0.26)|0})`,d2=`rgb(${(r*br*0.09)|0},${(g*br*0.09)|0},${(b*br*0.12)|0})`;
+  return `radial-gradient(120% 95% at 80% 10%, ${tint}, transparent 55%), linear-gradient(${ang}deg, ${d1}, ${d2} 70%)`;}
+
+let CFG=null, LP={}, TVIP=''; // launch points by id: {title, icon}
+// a fresh list replaces the cached one, so an uninstalled app does not linger
+async function loadLaunchPoints(){const o=await PLATFORM.listApps();if(Object.keys(o).length)LP=o;}
+async function loadIP(){TVIP=(await PLATFORM.tvAddress())||location.hostname;}
+let INPUT_LABEL={};  // id -> friendly input name (e.g. HDMI_2 -> "Soundbar")
+async function loadInputs(){Object.assign(INPUT_LABEL,await PLATFORM.inputLabels());}
+const inputLabel=k=>INPUT_LABEL[k]||(k==='TV'?'TV / Antenna':k.replace('_',' '));
+// input names arrive after the first paint: they are written onto the existing buttons
+function applyInputLabels(){document.querySelectorAll('#inputs [data-nav]').forEach(d=>{d.dataset.label=inputLabel(d.dataset.act.slice(6));});
+  if(cur&&cur.closest('#inputs'))document.getElementById('inlabel').textContent=cur.dataset.label||'';}
+// an icon that fails to load falls back to the title's first letter
+function appInner(id,cls){const letter=((LP[id]&&LP[id].title||id)[0]||'?').toUpperCase();
+  return `<img class="${cls||'ai'}" src="${PLATFORM.iconUrl(id)}" onerror="this.outerHTML='<span class=\\'lg\\' data-id=\\'${id}\\'>${letter}</span>'">`;}
+// Icons that were not there yet (first run: they are being copied) are put in place when they
+// arrive, one by one, without rebuilding the screen.
+function retryIcons(){document.querySelectorAll('span.lg[data-id]').forEach(sp=>{const im=new Image();
+  im.onload=()=>{if(sp.isConnected){im.className='ai';sp.replaceWith(im);}};const u=PLATFORM.iconUrl(sp.dataset.id);im.src=u.indexOf('data:')===0?u:u+'?r='+Date.now();});}   // a file that failed is asked again past the cache
+// what the platform has to tell the owner (a setup step left to do), '' for nothing
+function showNotice(t){const n=document.getElementById('notice');n.textContent=t||'';n.classList.toggle('on',!!t);}
+
+function applyWall(){const w=CFG.wallpaper;const el=document.getElementById('wall');
+  el.style.background = w.type==='dynamic'?dynWall(): w.type==='jpg'?`center/cover url(${w.value})` : w.value;}
+
+// ---- render ----
+let _renderKey='';
+function render(force){
+  // A repaint must not move a focus the USER has placed: boot repaints several times in the
+  // background (config, input names, icons) while they may already be navigating. A focus nobody
+  // chose is recomputed instead — on a cold start the first paint has no app yet, and the default
+  // must still land on the grid once the apps arrive.
+  const keep=_userFocus&&cur&&cur.isConnected?{z:zoneOf(cur),a:cur.dataset.act}:null;
+  applyWall();
+  // Rebuilding recreates every tile, and with them the focus ring: seen from the sofa, the ring
+  // flickers. Boot asks for several repaints that usually change nothing (the cached layout is
+  // still right), so the screen is only rebuilt when what it shows has changed.
+  const key=JSON.stringify([CFG.inputs,CFG.account||0,(CFG.quickAccess||[]).map(keyOf),CFG.items,
+    (CFG.items||[]).concat((CFG.quickAccess||[]).map(q=>({id:q.target}))).map(i=>i.id&&LP[i.id]?LP[i.id].title:'')]);
+  if(force!==true&&key===_renderKey&&document.getElementById('grid').children.length){placeCoach();return;}
+  _renderKey=key;
+  // inputs (top-left): HDMI numbers in plain text, TV as an SVG antenna
+  const inEl=document.getElementById('inputs');inEl.innerHTML='';
+  (CFG.inputs||[]).forEach(k=>{const d=document.createElement('div');d.className='ic';d.setAttribute('data-nav','');d.dataset.act='input:'+k;
+    d.dataset.label=inputLabel(k);  // real device name on focus
+    d.innerHTML = k==='TV'?icon('signal',24):k.replace('HDMI_','');inEl.appendChild(d);});
+  // LG menu (top-right): guide, search, settings, server, notifications, account
+  const mn=document.getElementById('menu');mn.innerHTML='';
+  const NOTIF=0;
+  const MENULABEL={guide:'Guide',search:'Search',settings:'Settings',server:'Customize',notif:'Notifications',account:'Account'};
+  [['guide',icon('guide',24)],['search',icon('search',24)],['settings',icon('gear',24)],['server',icon('tune',24)],['notif',icon('bell',24)],['account',(CFG&&CFG.account)?CFG.account:icon('person',24)]].forEach(([a,g])=>{
+    const d=document.createElement('div');d.className='ic rnd'+(a==='account'?' ava':'');d.setAttribute('data-nav','');d.dataset.act='m:'+a;d.dataset.label=MENULABEL[a];d.innerHTML=g;
+    if(a==='notif'&&NOTIF>0)d.innerHTML+='<span class="nbadge">'+NOTIF+'</span>';mn.appendChild(d);});
+  // shortcuts (right): launched app icon + special-key pill badge
+  const scEl=document.getElementById('shortcuts');scEl.innerHTML='';
+  (CFG.quickAccess||[]).map(keyOf).forEach(q=>{const d=document.createElement('div');const bound=!!q.target;d.className='sc'+(bound?'':' empty');d.setAttribute('data-nav','');d.dataset.act=bound?'app:'+q.target:'noop';
+    d.dataset.cap=bound?((LP[q.target]&&LP[q.target].title)||q.target):(q.button+' (unassigned)');
+    d.innerHTML=(bound?appInner(q.target):'')+keyIcon(q.icon,q.color,'badge');scEl.appendChild(d);});
+  // center grid: apps + folders
+  const g=document.getElementById('grid');g.innerHTML='';
+  (CFG.items||[]).forEach((it,idx)=>{let d;
+    if(it.type==='app'){d=document.createElement('div');d.className='tile';d.innerHTML=appInner(it.id);d.dataset.act='app:'+it.id;d.dataset.cap=(LP[it.id]&&LP[it.id].title)||it.id;if(it.qa)d.dataset.qa=it.qa;}
+    else{d=document.createElement('div');d.className='tile folder';d.style.background=grad(it.tint||'#495057');
+      d.innerHTML=`<span class="fi">${icon(it.icon||'folder',46)}</span>`;d.dataset.act='folder:'+idx;d.dataset.cap=it.name;}
+    d.setAttribute('data-nav','');g.appendChild(d);});
+  // arrange the center grid so its bounding box approximates the golden ratio (1.618)
+  const n=g.children.length;let bestC=1,bestD=1e9;
+  for(let c=1;c<=Math.max(1,n);c++){const r=Math.ceil(n/c),d=Math.abs(c/r-1.618);if(d<bestD){bestD=d;bestC=c;}}
+  g.style.gridTemplateColumns='repeat('+bestC+',150px)';
+  // initial focus: top-right tile of the center group (near the shortcuts), not an input
+  // (when there is nothing to restore: the user has not moved yet, or the focused item is gone)
+  let f=keep&&keep.z?zone(keep.z).find(e=>e.dataset.act===keep.a):null;
+  if(!f){const gt=zone('grid');f=gt[0];
+    if(gt.length){const minTop=Math.min(...gt.map(e=>e.offsetTop));const row=gt.filter(e=>e.offsetTop<=minTop+6);f=row[row.length-1];}}
+  setFocus(f||scope()[0]);
+  // lazily add quick-access number badges (same pill style as the special keys)
+  const addBadges=()=>document.querySelectorAll('#grid [data-qa]').forEach(d=>{if(!d.querySelector('.numbadge')){const s=document.createElement('span');s.className='keypill numbadge';s.textContent=d.dataset.qa;d.appendChild(s);}});
+  (window.requestIdleCallback||requestAnimationFrame)(addBadges);
+  placeCoach();
+}
+
+// ---- first-run coach mark ----
+// "First run" = no saved layout (home.json) AND the Customize popup was never opened on this
+// install. It points at the Customize button; opening the popup dismisses it for good.
+let COACH=false;
+function placeCoach(){const c=document.getElementById('coach'),b=document.querySelector('#menu [data-act="m:server"]');
+  if(!COACH||!b){c.classList.remove('on');return;}
+  const r=b.getBoundingClientRect();           // the arrow tip is at (118,12) in the 140x130 box
+  c.style.left=(r.left+r.width/2-118)+'px';c.style.top=(r.bottom+8-12)+'px';c.classList.add('on');}
+function coachDone(){if(!COACH)return;COACH=false;cacheSet('lghome_coach',1);placeCoach();}
+
+// ---- remote navigation (spatial) ----
+let cur=null,ovOpen=false,popupOpen=false;
+let _userFocus=false;   // true once the user has moved the focus themselves (remote or mouse)
+function scope(){return ovOpen?[...document.querySelectorAll('#ov [data-nav]')]:[...document.querySelectorAll('[data-nav]')].filter(e=>!e.closest('.ov')&&e.offsetParent);}
+function setFocus(el,byUser){if(!el)return;if(byUser)_userFocus=true;if(cur)cur.classList.remove('focus');cur=el;el.classList.add('focus');
+  const act=el.dataset.act||'';
+  const inl=document.getElementById('inlabel'),menl=document.getElementById('menulabel'),cap=document.getElementById('caption');
+  const isIn=act.indexOf('input:')===0,isMenu=act.indexOf('m:')===0,isApp=act.indexOf('app:')===0||act.indexOf('folder:')===0;
+  inl.classList.toggle('on',isIn); if(isIn)inl.textContent=el.dataset.label||'';       // input name (top-left)
+  menl.classList.toggle('on',isMenu); if(isMenu)menl.textContent=el.dataset.label||''; // menu name (top-right)
+  if(act==='m:server')PLATFORM.warm();   // the popup starts the editor through the platform: wake it early
+  document.getElementById('coach').classList.toggle('low',isMenu);                      // keep the coach mark clear of that label
+  cap.classList.toggle('on',isApp); if(isApp)cap.textContent=el.dataset.cap||'';        // app name (bottom-center, engraved)
+}
+// Navigation is by zone, not purely geometric, so every key does the expected thing:
+//   inputs (top-left)   up = leftmost · left/right walk, right of the last one = Guide · down = nearest center app
+//   menu (top-right)    up = rightmost · left/right walk, left of Guide = last input · down = nearest center app,
+//                       except Customize/Notifications/Account = first assigned special key (else nearest center app)
+//   special keys (right) left = nearest center app · up/down walk the ASSIGNED ones, above the top one = Account,
+//                       nothing below the bottom one · right = nothing
+//   center grid         normal moves inside · past the right edge = nearest assigned special key ·
+//                       above the top row = nearest top button (inputs or menu)
+const ZONES={in:'#inputs [data-nav]',menu:'#menu [data-nav]',sc:'#shortcuts [data-nav]:not(.empty)',grid:'#grid [data-nav]'};
+const zone=n=>[...document.querySelectorAll(ZONES[n])];
+const zoneOf=el=>el.closest('#inputs')?'in':el.closest('#menu')?'menu':el.closest('#shortcuts')?'sc':el.closest('#grid')?'grid':'';
+const ctr=el=>{const r=el.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2];};
+function closest(from,list){const [cx,cy]=ctr(from);let best=null,bd=1e9;       // nearest by center distance
+  list.forEach(el=>{if(el===from)return;const [x,y]=ctr(el),d=Math.hypot(x-cx,y-cy);if(d<bd){bd=d;best=el;}});return best;}
+function stepIn(dir,list){const [cx,cy]=ctr(cur);let best=null,bd=1e9;         // directional move inside one zone
+  list.forEach(el=>{if(el===cur)return;const [x,y]=ctr(el),dx=x-cx,dy=y-cy;let ok,pr,se;
+    if(dir==='ArrowRight'){ok=dx>6;pr=dx;se=Math.abs(dy)}if(dir==='ArrowLeft'){ok=dx<-6;pr=-dx;se=Math.abs(dy)}
+    if(dir==='ArrowDown'){ok=dy>6;pr=dy;se=Math.abs(dx)}if(dir==='ArrowUp'){ok=dy<-6;pr=-dy;se=Math.abs(dx)}
+    if(ok){const sc=pr+se*2;if(sc<bd){bd=sc;best=el}}});return best;}
+function nearest(dir){const z=cur&&cur.isConnected?zoneOf(cur):'';
+  if(!z){setFocus(zone('grid')[0]||scope()[0]);return;}
+  const ins=zone('in'),mn=zone('menu'),sc=zone('sc'),gr=zone('grid');let t=null;
+  if(z==='in'){
+    if(dir==='ArrowUp')t=ins[0];
+    else if(dir==='ArrowDown')t=closest(cur,gr);
+    else t=stepIn(dir,ins)||(dir==='ArrowRight'?mn[0]:null);
+  }else if(z==='menu'){const a=cur.dataset.act;
+    if(dir==='ArrowUp')t=mn[mn.length-1];
+    else if(dir==='ArrowDown')t=((a==='m:server'||a==='m:notif'||a==='m:account')&&sc[0])||closest(cur,gr);
+    else t=stepIn(dir,mn)||(dir==='ArrowLeft'?ins[ins.length-1]:null);
+  }else if(z==='sc'){
+    if(dir==='ArrowLeft')t=closest(cur,gr);
+    else if(dir==='ArrowUp')t=stepIn(dir,sc)||mn[mn.length-1];
+    else if(dir==='ArrowDown')t=stepIn(dir,sc);
+  }else{
+    t=stepIn(dir,gr);
+    if(!t&&dir==='ArrowRight')t=closest(cur,sc);
+    if(!t&&dir==='ArrowUp')t=closest(cur,ins.concat(mn));
+  }
+  if(t)setFocus(t,true);}
+
+// ---- Secret-of-Mana ring (folders) ----
+let ring={items:[],apps:[],N:0,rot:0,target:0,raf:0};
+const ringSel=()=>{const step=360/ring.N;return ((Math.round(ring.target/step))%ring.N+ring.N)%ring.N;};  // item the rotation is heading to
+function layoutRing(){const step=360/ring.N,Rx=240,Ry=175;const idx=ringSel();
+  ring.items.forEach((t,k)=>{const ang=(-90+k*step-ring.rot)*Math.PI/180,x=Math.cos(ang)*Rx,y=Math.sin(ang)*Ry,depth=(-Math.sin(ang)+1)/2,sc=0.5+0.62*depth;
+    t.style.transform=`translate(${x}px,${y}px) scale(${sc.toFixed(3)})`;t.style.zIndex=Math.round(sc*100);t.style.opacity=(0.4+0.6*depth).toFixed(2);t.classList.toggle('sel',k===idx);});}
+const RING_MS=280;
+// share of the rotation done after `ms`: ease-out (fastest at the start, so a key press moves the
+// ring at once), clamped so an out-of-range time can neither stall it nor push it backwards
+const ringProgress=ms=>{const p=Math.max(0,Math.min(1,ms/RING_MS));return 1-Math.pow(1-p,3);};
+function tween(){const t0=performance.now(),from=ring.rot,to=ring.target;if(ring.raf)cancelAnimationFrame(ring.raf);
+  // elapsed time is read from the clock, not from the frame timestamp: that one can predate the
+  // key press, which made the first frames stand still
+  (function step(){const ms=performance.now()-t0;ring.rot=from+(to-from)*ringProgress(ms);layoutRing();
+    if(ms<RING_MS)ring.raf=requestAnimationFrame(step);else{ring.rot=to;ring.raf=0;}})();}
+function openRing(appIds){ovOpen=true;ring.apps=appIds;ring.N=appIds.length;ring.rot=0;ring.target=0;ring.items=[];
+  const ov=document.getElementById('ov'),wrap=document.getElementById('ringwrap');ov.classList.add('on');wrap.innerHTML='';
+  appIds.forEach(id=>{const t=document.createElement('div');t.className='ritem';t.style.background=grad('#243049');t.innerHTML=appInner(id);wrap.appendChild(t);ring.items.push(t);});
+  wrap.style.transition='none';wrap.style.transform='scale(.4)';wrap.style.opacity='0';layoutRing();
+  requestAnimationFrame(()=>{wrap.style.transition='transform .18s cubic-bezier(.2,.9,.2,1),opacity .18s';wrap.style.transform='scale(1)';wrap.style.opacity='1';});}
+function closeRing(){document.getElementById('ov').classList.remove('on');ovOpen=false;setFocus(cur||scope()[0]);}
+function rotStep(d){ring.target+=d*(360/ring.N);tween();}
+function halfTurn(){const step=360/ring.N;ring.target+=(ring.N%2===0?180:Math.floor(ring.N/2)*step);tween();}
+function ringLaunch(){const idx=ringSel();feedback(ring.items[idx]);launch(ring.apps[idx]);}
+
+// ---- editor-activation popup (ephemeral backend) ----
+// real, scannable QR — the 56 KB qrcode lib is loaded lazily (only when the popup opens),
+// so it never blocks the launcher's startup.
+let _qrLoaded=false;
+function ensureQR(){return new Promise(res=>{if(_qrLoaded||window.qrcode){_qrLoaded=true;return res();}const s=document.createElement('script');s.src='qrcode.min.js';s.onload=()=>{_qrLoaded=true;res();};s.onerror=()=>res();document.head.appendChild(s);});}
+async function drawQR(text){await ensureQR();try{const qr=qrcode(0,'M');qr.addData(text);qr.make();document.getElementById('qr').src=qr.createDataURL(8,2);}catch(e){}}
+let _pw=null,_capPending=false,_capTimer=null;
+const SRVURL='http://127.0.0.1:8600';
+function genPw(){return Array.from({length:6},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('');}
+// pre-generate the one-time password, URL and QR ahead of time so the popup opens instantly
+async function prepPopup(){_pw=genPw();const url='http://'+(TVIP||location.hostname||'tv.local')+':8600';
+  document.getElementById('purl').textContent=url;document.getElementById('ppw').textContent=_pw;await drawQR(url+'?pw='+_pw);}
+async function openPopup(){popupOpen=true;coachDone();
+  if(!_pw)await prepPopup();                        // QR already drawn if prep ran at idle
+  document.getElementById('popup').classList.add('on');
+  const dot=document.getElementById('srvdot'),txt=document.getElementById('srvtxt');dot.classList.add('starting');txt.textContent='Starting…';
+  // start the EPHEMERAL editor server, only for the life of this popup
+  await PLATFORM.startEditor(_pw);
+  if(popupOpen){dot.classList.remove('starting');txt.textContent='Active while open';}
+  // while the popup is open, watch for a capture request AND repaint live when the editor saves
+  _capPending=false;clearInterval(_capTimer);let _lastRev=-1;
+  _capTimer=setInterval(()=>{if(!popupOpen){clearInterval(_capTimer);return;}
+    fetch(SRVURL+'/api/capture/state?pw='+_pw).then(r=>r.json()).then(st=>{if(!st)return;
+      if(st.armed)_capPending=true;   // capture requested (works for normal keys; special keys are intercepted by LG)
+      if(_lastRev<0)_lastRev=st.rev; else if(st.rev!==_lastRev){_lastRev=st.rev;  // a save happened -> spinner, then repaint
+        document.getElementById('spinner').classList.add('on');
+        loadConfig().then(c=>{if(c){CFG=c;cacheSet('lghome_cfg',c);if(!CFG.items||!CFG.items.length)autoPopulate();render();}}).catch(()=>{}).then(()=>document.getElementById('spinner').classList.remove('on'));}
+    }).catch(()=>{});},500);}
+function closePopup(){popupOpen=false;document.getElementById('popup').classList.remove('on');
+  clearInterval(_capTimer);_capPending=false;
+  PLATFORM.stopEditor();                               // kill the server — nothing left running
+  _pw=null;prepPopup();                                // prepare a fresh OTP/QR for next time
+  // the editor may have just saved a new layout — reload and repaint the home
+  loadConfig().then(c=>{if(c){CFG=c;cacheSet('lghome_cfg',c);if(!CFG.items||!CFG.items.length)autoPopulate();render();}}).catch(()=>{});}
+
+// LG menu buttons → the matching system apps
+const MENU_APP={guide:'com.webos.app.livemenu',search:'com.webos.app.voice',settings:'com.palm.app.settings',notif:'com.webos.app.notificationcenter',account:'com.webos.app.membership'};
+// Instant perceived feedback: a launch goes through HBC (forks a shell), so it is not immediate.
+// Pulse the tile and flash a light veil the moment the user commits, before the launch returns.
+let _veil;
+function feedback(el){
+  if(el){el.classList.remove('activating');void el.offsetWidth;el.classList.add('activating');setTimeout(()=>el.classList.remove('activating'),280);}
+  if(!_veil){_veil=document.createElement('div');_veil.id='launchveil';document.body.appendChild(_veil);}
+  _veil.classList.add('on');clearTimeout(feedback._t);feedback._t=setTimeout(()=>_veil.classList.remove('on'),1100);
+}
+function activate(){if(!cur)return;const a=cur.dataset.act||'';const p=a.indexOf(':'),t=p<0?a:a.slice(0,p),v=p<0?'':a.slice(p+1);
+  if(t==='folder')openRing((CFG.items[+v].apps)||[]);
+  else if(t==='app'){feedback(cur);launch(v);}
+  else if(t==='input'){feedback(cur);launch(INPUT_APP[v]||v);}   // via HBC (same path as apps)
+  else if(t==='m'&&v==='server')openPopup();
+  else if(t==='m'&&MENU_APP[v]){feedback(cur);launch(MENU_APP[v]);}  // guide/search/settings/notif/account
+}
+
+// webOS Back key = keyCode 461; also accept Backspace/Delete
+document.addEventListener('keydown',e=>{const k=e.key,kc=e.keyCode;
+  const back=(k==='Backspace'||k==='Delete'||kc===461||kc===8||kc===46);
+  if(popupOpen){
+    if(_capPending){_capPending=false;e.preventDefault();fetch(SRVURL+'/api/capture/report?code='+kc+'&pw='+_pw).catch(()=>{});return;} // report this key, consume it
+    if(back||k==='ArrowUp'||k==='Enter')closePopup();return;}
+  if(ovOpen){if(k==='ArrowLeft')rotStep(-1);else if(k==='ArrowRight')rotStep(1);else if(k==='ArrowDown')halfTurn();
+    else if(k==='ArrowUp'||back)closeRing();else if(k==='Enter')ringLaunch();return;}
+  if(k&&k.startsWith('Arrow'))nearest(k);else if(k==='Enter')activate();
+});
+// mouse support (desktop testing)
+document.body.addEventListener('click',e=>{const t=e.target.closest('[data-nav]');if(!t)return;if(ovOpen||popupOpen)return;setFocus(t,true);activate();});
+
+// Home pressed while this page is still alive in the background (the TV did not close it): come back
+// to the front, on the Home screen itself rather than on a ring left open.
+document.addEventListener('webOSRelaunch',()=>{
+  try{if(window.PalmSystem&&PalmSystem.activate)PalmSystem.activate();}catch(e){}
+  if(ovOpen)closeRing();});
+
+// clock aligned to the minute; refresh wallpaper every 10 min to follow the time
+function tick(){const d=new Date();let s=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+  if(CFG&&CFG.clock&&CFG.clock.withDate)s+=' '+d.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
+  document.getElementById('clock').textContent=s;
+  if(CFG&&CFG.wallpaper&&CFG.wallpaper.type==='dynamic'&&d.getMinutes()%10===0)applyWall();
+  setTimeout(tick,(60-d.getSeconds())*1000);}
+
+// Inline default config. Do NOT rely on fetch(): a webOS web app runs from file://,
+// where fetching a sibling file usually fails (that produced an empty home = no apps).
+// The remote's app keys. Their label and colour are facts about the key, so they are taken from
+// here whenever the code is known — a layout saved by an older version cannot show a stale name.
+// A code not listed (another remote) falls back to what the layout stores.
+const KEYS={1037:{button:'Netflix',icon:'NETFLIX',color:'#e50914'},1042:{button:'Disney+',icon:'Disney+',color:'#0e3a8a'},
+  1038:{button:'Prime Video',icon:'prime video',color:'#00a8e1'},1044:{button:'Rakuten TV',icon:'Rakuten TV',color:'#bf0066'}};
+const keyOf=q=>Object.assign({},q,KEYS[q.code]);
+const DEFAULT={
+  wallpaper:{type:'dynamic'},clock:{show:true,withDate:false,style:'engraved'},folderStyle:'geo',
+  quickAccess:[
+    // targets are unassigned by default; on a fresh install they are read from the TV's actual
+    // LG Input Hook keybinds (see loadBinds), never assumed
+    {code:1037,target:null},{code:1042,target:null},{code:1038,target:null},{code:1044,target:null}].map(q=>Object.assign(q,KEYS[q.code])),
+  items:[],        // empty → auto-populated from every installed app on first run
+  hidden:[], inputs:['HDMI_1','HDMI_2','HDMI_3','TV']
+};
+function autoPopulate(){ // default: show ALL installed apps (minus hidden, minus shortcut targets, minus self)
+  const bound=new Set((CFG.quickAccess||[]).map(q=>q.target).filter(Boolean)),hide=new Set(CFG.hidden||[]);
+  CFG.items=Object.keys(LP).filter(id=>id.indexOf(APP_BASE)!==0&&!hide.has(id)&&!bound.has(id)) // never list ourselves
+    .sort((a,b)=>(LP[a].title||a).localeCompare(LP[b].title||b)).map(id=>({type:'app',id}));}
+const loadConfig=()=>PLATFORM.readLayout();    // the layout saved by the editor, or null
+const loadBinds=()=>PLATFORM.readKeyBinds();   // what LG Input Hook really launches
+function cacheGet(k){try{return JSON.parse(localStorage.getItem(k)||'null');}catch(e){return null;}}
+// written only when it changed: every launch re-reads the same layout, and storage on a TV is soldered flash
+function cacheSet(k,v){try{const s=JSON.stringify(v);if(localStorage.getItem(k)!==s)localStorage.setItem(k,s);}catch(e){}}
+async function boot(){
+  CFG=JSON.parse(JSON.stringify(DEFAULT));
+  tick();                                   // clock first, before anything slow
+  // ---- instant first paint from cache (no network/HBC on the critical path) ----
+  const lpC=cacheGet('lghome_lp'); if(lpC&&Object.keys(lpC).length)LP=lpC;
+  const cfgC=cacheGet('lghome_cfg'); if(cfgC)CFG=cfgC;
+  if(!CFG.items||!CFG.items.length)autoPopulate();
+  render();
+  // ---- refresh everything in the background, then repaint ----
+  loadIP().then(()=>{(window.requestIdleCallback||(f=>setTimeout(f,800)))(prepPopup);}); // pre-build the QR
+  (async()=>{
+    try{await loadLaunchPoints();cacheSet('lghome_lp',LP);}catch(e){}
+    let saved=null;try{saved=await loadConfig();}catch(e){}
+    // the editor-saved home.json is authoritative; with none, start fresh from DEFAULT and
+    // auto-populate from the live app list (never keep a stale cached config as the truth)
+    CFG = saved ? saved : JSON.parse(JSON.stringify(DEFAULT));
+    if(!saved){                               // fresh: shortcut targets = what Input Hook really launches
+      const b=await loadBinds();
+      CFG.quickAccess.forEach(q=>{const k=b[q.code];q.target=(k&&k.action==='launch'&&k.id&&k.id.indexOf(APP_BASE)!==0)?k.id:null;});
+    }
+    COACH = !saved && !cacheGet('lghome_coach');   // first run -> point at the Customize button
+    if(!CFG.items||!CFG.items.length)autoPopulate();
+    cacheSet('lghome_cfg',CFG);
+    render();
+    loadInputs().then(applyInputLabels).catch(()=>{});   // real input names (e.g. soundbar on HDMI 2), in place
+    if(PLATFORM.notice)PLATFORM.notice().then(showNotice).catch(()=>{});
+    PLATFORM.syncIcons().then(retryIcons).catch(()=>{}); // icons last, swapped in place
+  })();
+}
+boot();
+</script>
+</body>
+</html>

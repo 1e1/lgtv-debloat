@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 130" width="130" height="130">
+  <!-- Standalone flavor: dark tile, blue frame. Same house as the legacy icon, read in reverse. -->
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5ea0ff"/><stop offset="1" stop-color="#8d6cff"/></linearGradient></defs>
+  <rect x="4" y="4" width="122" height="122" rx="25" fill="#0f1626" stroke="url(#g)" stroke-width="7"/>
+  <g fill="none" stroke="url(#g)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><path d="M30 67 65 37 100 67"/><path d="M43 60V98H87V60"/></g>
+</svg>

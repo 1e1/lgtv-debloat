@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Home Editor</title>
+<style>
+  :root{--ink:#eef3fb;--muted:#8fa0b8;--line:rgba(255,255,255,.12);--accent:#5ea0ff;--danger:#e5484d;--focus:#ffd24a}
+  *{box-sizing:border-box}
+  body{margin:0;background:#0a0f1a;color:var(--ink);font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding:18px}
+  svg{display:block}
+  .header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:6px}
+  h1{font-size:18px;margin:0}
+  h2{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin:22px 0 8px}
+  .saveic{width:44px;height:44px;border-radius:12px;background:var(--accent);color:#06101f;display:grid;place-items:center;cursor:pointer;border:none;flex:0 0 auto}
+  .tile{width:116px;height:74px;border-radius:14px;display:grid;place-items:center;color:#fff;border:1px solid rgba(255,255,255,.15);
+    position:relative;cursor:grab;user-select:none;overflow:hidden}
+  .tile .lg{font-size:25px;font-weight:800;color:#fff;display:grid;place-items:center}
+  .tile.drag{opacity:.3}
+  .tile .x{position:absolute;top:4px;right:5px;width:18px;height:18px;border-radius:50%;background:rgba(0,0,0,.6);display:grid;place-items:center;cursor:pointer;color:#fff}
+  .folder .fname{position:absolute;bottom:4px;left:0;right:0;text-align:center;font-size:10px;color:#fff;text-shadow:0 1px 3px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+  .folder .lg{margin-bottom:8px}
+  .newf{background:transparent!important;border:2px dashed rgba(255,255,255,.3);color:var(--muted);cursor:pointer}
+  .tray{display:flex;flex-wrap:wrap;gap:12px;min-height:96px;padding:12px;border:1px dashed var(--line);border-radius:14px;background:rgba(255,255,255,.02)}
+  .ph{width:116px;height:74px;border-radius:14px;border:2px dashed var(--accent);background:rgba(94,160,255,.12);flex:0 0 auto}
+  .remote{display:flex;flex-wrap:wrap;gap:12px}
+  .rcell{flex:1 1 calc(50% - 6px);min-width:240px;background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:9px}
+  .rcell.drop{outline:2px solid var(--accent)}
+  .rhead{display:flex;align-items:center;gap:9px}
+  .chip{width:36px;height:36px;border-radius:9px;display:grid;place-items:center;font-weight:800;font-size:17px;color:#fff;flex:0 0 auto}
+  .keypill{display:inline-block;background:#fff;border-radius:6px;padding:5px 10px;font-size:13px;font-weight:800;letter-spacing:.2px;white-space:nowrap;line-height:1;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+  .rslot{height:64px;border-radius:12px;border:2px dashed rgba(255,255,255,.25);display:grid;place-items:center;position:relative;color:var(--muted);font-size:12px}
+  .rslot.set{border-style:solid}
+  .rslot .tgt{width:100%;height:100%;border-radius:10px;display:grid;place-items:center;cursor:grab}
+  .rslot .tgt .lg{font-size:25px;font-weight:800;color:#fff}
+  .rslot .clr{position:absolute;top:4px;right:5px;width:19px;height:19px;border-radius:50%;background:rgba(0,0,0,.6);display:grid;place-items:center;cursor:pointer;color:#fff}
+  .tgtname{text-align:center;font-size:13px;color:var(--ink);margin:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rsig{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted)}
+  .rsig input{width:78px;background:#070b12;color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:6px 8px;font-size:12px}
+  button.cap{background:transparent;color:var(--ink);border:1px solid var(--line);padding:6px 10px;border-radius:8px;font-size:12px;cursor:pointer}
+  button.cap.on{background:var(--focus);color:#06101f}
+  .split{display:flex;flex-wrap:wrap;gap:12px;align-items:stretch}
+  .half{flex:1 1 calc(50% - 6px);min-width:300px;display:flex;flex-direction:column}
+  .panel{border:1px solid var(--line);border-radius:14px;padding:12px;background:rgba(255,255,255,.02);flex:1;min-height:200px}
+  .panel.drop{outline:2px solid var(--accent)}
+  .nm{background:#070b12;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px;width:100%;margin-bottom:10px}
+  .picker{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+  .gly{width:36px;height:36px;border-radius:9px;display:grid;place-items:center;background:rgba(255,255,255,.05);border:1px solid var(--line);cursor:pointer;color:var(--ink)}
+  .gly.on{border-color:var(--focus);background:rgba(255,210,74,.15)}
+  .sw{width:26px;height:26px;border-radius:7px;cursor:pointer;border:2px solid transparent}
+  .sw.on{border-color:#fff}
+  .lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.3px;margin:6px 0 4px}
+  .fapps{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+  #trash{border:2px dashed var(--danger);background:rgba(229,72,77,.06)}
+  #trash.drop{background:rgba(229,72,77,.18)}
+  #trash .tile{opacity:.6;cursor:pointer}
+  .status{color:var(--muted);font-size:12px;margin-top:10px;min-height:16px}
+</style>
+</head>
+<body>
+  <div class="header">
+    <h1>Home Editor</h1>
+    <button class="saveic" id="save" title="Save"></button>
+  </div>
+
+  <h2>Remote buttons</h2>
+  <div class="remote" id="remote"></div>
+
+  <h2>Apps &amp; folders</h2>
+  <div class="tray" id="tray"></div>
+
+  <div class="split" style="margin-top:12px">
+    <div class="half"><h2>Folder</h2><div class="panel" id="fpanel"></div></div>
+    <div class="half"><h2>Hidden</h2><div class="panel" id="trash"></div></div>
+  </div>
+  <div class="status" id="status"></div>
+
+<script>
+function luna(uri,params){return new Promise((res,rej)=>{if(typeof PalmServiceBridge==='undefined')return res({mock:true});
+  try{var b=new PalmServiceBridge();b.onservicecallback=s=>{try{res(JSON.parse(s))}catch(e){rej(e)}};b.call(uri,JSON.stringify(params||{}));}catch(e){rej(e)}});}
+// When served by the editor server (phone/laptop browser), talk to it over HTTP instead of luna.
+const HTTP=location.protocol.indexOf('http')===0;
+const PW=new URLSearchParams(location.search).get('pw')||'';
+const api=(p,opts)=>fetch(p+(p.indexOf('?')<0?'?':'&')+'pw='+encodeURIComponent(PW),opts).then(r=>r.json());
+function sh(h,p){let n=parseInt(h.slice(1),16),r=Math.max(0,Math.min(255,(n>>16)+p)),g=Math.max(0,Math.min(255,(n>>8&255)+p)),b=Math.max(0,Math.min(255,(n&255)+p));return '#'+(1<<24|r<<16|g<<8|b).toString(16).slice(1);}
+const grad=c=>`linear-gradient(150deg,${c},${sh(c,-30)})`;
+
+// ===== in-house SVG icon set (no emoji — webOS doesn't have them all) =====
+const SVG={
+ folder:'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+ film:'M4 4h16v16H4zM4 9h3M4 15h3M17 9h3M17 15h3M9 4v16M15 4v16',
+ game:'M8 12h4M10 10v4M6 8h12a3 3 0 0 1 3 3v2a3 3 0 0 1-5 2l-1-1H9l-1 1a3 3 0 0 1-5-2v-2a3 3 0 0 1 3-3zM17 11v.01M19 13v.01',
+ tv:'M3 6h18v11H3zM8 21h8M12 17v4',
+ music:'M9 18V6l11-2v12M9 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM20 16a2 2 0 1 1-4 0 2 2 0 0 1 4 0z',
+ gear:'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M4 6l2 2M18 16l2 2M2 12h3M19 12h3M4 18l2-2M18 8l2-2',
+ tools:'M15 4a4 4 0 0 0-1 5l-9 9 2 2 9-9a4 4 0 0 0 5-1l-3-1-1-3z',
+ flask:'M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3',
+ star:'M12 3l2.9 6 6.1.5-4.6 4 1.4 6-5.8-3.3L6.2 20l1.4-6L3 9.5l6.1-.5z',
+ signal:'M5 18a9 9 0 0 1 14 0M8 18a5 5 0 0 1 8 0M12 18h.01',
+ home:'M3 11l9-7 9 7M5 10v9h14v-9',
+ globe:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
+ play:'M8 5l12 7-12 7z',heart:'M12 20s-7-4.5-7-9a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 4.5-7 9-7 9z',
+ save:'M5 3h11l3 3v15H5zM8 3v5h7V3M8 14h8v7H8z',plus:'M12 5v14M5 12h14',
+ trash:'M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13'
+};
+function icon(name,size){return `<svg viewBox="0 0 24 24" width="${size||24}" height="${size||24}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${(SVG[name]||'').split('M').filter(Boolean).map(s=>'<path d="M'+s+'"/>').join('')}</svg>`;}
+const GLYPHS=['folder','film','game','tv','music','gear','tools','flask','star','signal','home','globe','play','heart'];
+const TINTS=['#3b5bdb','#2f9e44','#e8590c','#9c36b5','#c2255c','#0ca678','#1864ab','#495057'];
+
+// demo data, used only when this page is opened straight from disk (no TV behind it)
+const CAT={'com.webos.app.browser':{nm:'Web Browser',c:'#2a7d5f',l:'W'},'com.webos.app.discovery':{nm:'Apps',c:'#a23b72',l:'A'},
+  'com.webos.app.mediadiscovery':{nm:'Media Player',c:'#5b3fb8',l:'M'},'com.webos.app.homeconnect':{nm:'Home Dashboard',c:'#1f7a8c',l:'H'},
+  'org.webosbrew.hbchannel':{nm:'Homebrew Channel',c:'#6b4fb8',l:'H'},'org.webosbrew.inputhook':{nm:'LG Input Hook',c:'#4b5bbf',l:'I'},
+  'com.webos.app.lgchannels':{nm:'LG Channels',c:'#64748b',l:'L'},'com.webos.app.sportsteamsettings':{nm:'Sports Alert',c:'#64748b',l:'S'},
+  'amazon.alexa.view':{nm:'Amazon Alexa',c:'#1b9cd8',l:'A'}};
+// every app gets a stable background colour derived from its id (no per-app table to maintain)
+function idColor(id){let h=0;for(let i=0;i<id.length;i++)h=(h*31+id.charCodeAt(i))>>>0;
+  const hue=h%360,s=.5,l=.38,k=n=>(n+hue/30)%12,a=s*Math.min(l,1-l),f=n=>Math.round(255*(l-a*Math.max(-1,Math.min(k(n)-3,9-k(n),1))));
+  return '#'+(1<<24|f(0)<<16|f(8)<<8|f(4)).toString(16).slice(1);}
+const meta=id=>CAT[id]||{nm:id,c:idColor(id),l:(id[0]||'?').toUpperCase()};
+
+let items=[{t:'app',id:'com.webos.app.discovery'},{t:'app',id:'com.webos.app.mediadiscovery'},{t:'app',id:'com.webos.app.homeconnect'},
+  {t:'folder',name:'Tools',icon:'tools',tint:'#495057',apps:['org.webosbrew.hbchannel','org.webosbrew.inputhook']}];
+let hiddenIds=['com.webos.app.lgchannels','com.webos.app.sportsteamsettings'];
+let buttons=[{btn:'Netflix',txt:'NETFLIX',c:'#e50914',code:1037,target:null},{btn:'Disney+',txt:'Disney+',c:'#0e3a8a',code:1042,target:'com.webos.app.browser'},
+  {btn:'Prime Video',txt:'prime video',c:'#00a8e1',code:1038,target:null},{btn:'Rakuten TV',txt:'Rakuten TV',c:'#bf0066',code:1044,target:'amazon.alexa.view'}];
+function keyIcon(txt,col){return '<span class="keypill" style="color:'+col+'">'+txt+'</span>';}
+let capturing=null,openFolderObj=null,focusName=false,capPoll=null;
+function stopCapture(cancel){if(capPoll){clearInterval(capPoll);capPoll=null;}const was=capturing;capturing=null;if(cancel&&was!==null&&HTTP)fetch('/api/capture/cancel?pw='+PW).catch(()=>{});}
+function toggleCapture(i){
+  if(capturing===i){stopCapture(true);render();document.getElementById('status').textContent='Capture cancelled.';return;} // click again = cancel
+  stopCapture(true);capturing=i;render();
+  if(HTTP){document.getElementById('status').textContent='Recording — press a button on the TV remote…';
+    fetch('/api/capture/arm?pw='+PW).catch(()=>{});const t0=Date.now();
+    capPoll=setInterval(async()=>{try{const st=await fetch('/api/capture/state?pw='+PW).then(r=>r.json());
+      if(st&&st.code){buttons[i].code=st.code;stopCapture(false);render();document.getElementById('status').textContent='Captured signal '+st.code+'.';}
+      else if(Date.now()-t0>20000){stopCapture(true);render();document.getElementById('status').textContent='Timed out — no key captured.';}}catch(e){}},500);}
+  else document.getElementById('status').textContent='Press the remote button…';}
+
+let drag={kind:null,id:null,src:null,from:null,btn:null},insAt=null,ph=null;
+function newPh(){if(!ph){ph=document.createElement('div');ph.className='ph';}return ph;}
+function clrPh(){if(ph&&ph.parentNode)ph.parentNode.removeChild(ph);insAt=null;}
+function removeAppEverywhere(id){items=items.filter(i=>!(i.t==='app'&&i.id===id));hiddenIds=hiddenIds.filter(x=>x!==id);items.forEach(i=>{if(i.t==='folder')i.apps=i.apps.filter(x=>x!==id);});}
+function appTileEl(id,src){const a=meta(id);const d=document.createElement('div');d.className='tile';d.draggable=true;d.dataset.id=id;
+  d.style.background=grad(a.c);
+  d.innerHTML = HTTP ? `<img src="ic/${id}.png" style="width:72px;height:72px;object-fit:contain" onerror="this.outerHTML='<span class=\\'lg\\'>${a.l}</span>'">` : `<span class="lg">${a.l}</span>`;
+  d.addEventListener('dragstart',ev=>{drag={kind:'app',id,src,from:(src==='tray'?items.findIndex(i=>i.t==='app'&&i.id===id):null),btn:null};d.classList.add('drag');ev.dataTransfer.setData('t','x');});
+  d.addEventListener('dragend',()=>{d.classList.remove('drag');clrPh();});
+  return d;}
+function addToFolder(f,id){removeAppEverywhere(id);f.apps.push(id);}
+
+function render(){
+  document.getElementById('save').innerHTML=icon('save',22);
+  const rm=document.getElementById('remote');rm.innerHTML='';
+  buttons.forEach((b,i)=>{const cell=document.createElement('div');cell.className='rcell';const t=b.target?meta(b.target):null;
+    cell.innerHTML=`<div class="rhead">${keyIcon(b.txt,b.c)}</div>
+      <div class="rslot ${t?'set':''}">${t?`<div class="tgt" draggable="true" title="${(t.nm||'').replace(/"/g,'')}" style="background:${grad(t.c)}">${HTTP?`<img src="ic/${b.target}.png" style="width:44px;height:44px;object-fit:contain" onerror="this.outerHTML='<span class=\\'lg\\'>${t.l}</span>'">`:`<span class="lg">${t.l}</span>`}</div><span class="clr">${icon('trash',13)}</span>`:''}</div>
+      <div class="tgtname">${t?(t.nm||'').replace(/</g,''):'<span style="color:var(--muted)">drop an app</span>'}</div>
+      <div class="rsig">signal <input type="number" value="${b.code}"> <button class="cap ${capturing===i?'on':''}">${capturing===i?'recording… (tap to stop)':'capture'}</button></div>`;
+    cell.addEventListener('dragover',e=>{if(drag.kind==='app'){e.preventDefault();cell.classList.add('drop');}});
+    cell.addEventListener('dragleave',()=>cell.classList.remove('drop'));
+    cell.addEventListener('drop',e=>{e.preventDefault();cell.classList.remove('drop');if(drag.kind==='app'){const prev=b.target;removeAppEverywhere(drag.id);b.target=drag.id;if(prev&&prev!==drag.id)items.push({t:'app',id:prev});render();}});
+    const clr=cell.querySelector('.clr');if(clr)clr.onclick=()=>{if(b.target){items.push({t:'app',id:b.target});b.target=null;render();}};
+    const tgt=cell.querySelector('.tgt');if(tgt)tgt.addEventListener('dragstart',ev=>{drag={kind:'remtarget',btn:i};ev.dataTransfer.setData('t','x');});
+    cell.querySelector('input').onchange=e=>b.code=+e.target.value;
+    const cap=cell.querySelector('.cap');if(cap)cap.onclick=()=>toggleCapture(i);
+    rm.appendChild(cell);});
+
+  const tray=document.getElementById('tray');tray.innerHTML='';
+  items.forEach((it,idx)=>{let d;
+    if(it.t==='app')d=appTileEl(it.id,'tray');
+    else{d=document.createElement('div');d.className='tile folder';d.draggable=true;d.style.background=grad(it.tint||'#495057');
+      d.innerHTML=`<span class="lg">${icon(it.icon||'folder',28)}</span><span class="fname">${it.name}</span><span class="x">${icon('trash',12)}</span>`;
+      d.addEventListener('dragstart',ev=>{drag={kind:'folder',from:idx};d.classList.add('drag');ev.dataTransfer.setData('t','x');});
+      d.addEventListener('dragend',()=>{d.classList.remove('drag');clrPh();});
+      d.addEventListener('drop',e=>{if(drag.kind==='app'){e.preventDefault();e.stopPropagation();addToFolder(it,drag.id);render();}});
+      d.addEventListener('click',e=>{if(e.target.closest('.x'))return;openFolderObj=openFolderObj===it?null:it;render();});
+      d.querySelector('.x').onclick=e=>{e.stopPropagation();hiddenIds.push(...it.apps);items=items.filter(x=>x!==it);if(openFolderObj===it)openFolderObj=null;render();};}
+    d.dataset.ii=idx;
+    d.addEventListener('dragover',e=>{if(drag.kind==='remtarget')return;if(drag.kind==='app'&&d.classList.contains('folder'))return;e.preventDefault();const r=d.getBoundingClientRect();const before=e.clientX<r.left+r.width/2;insAt=before?idx:idx+1;const p=newPh();d.parentNode.insertBefore(p,before?d:d.nextSibling);});
+    tray.appendChild(d);});
+  const nf=document.createElement('div');nf.className='tile newf';nf.innerHTML=`<span class="lg">${icon('plus',26)}</span>`;nf.title='New folder';
+  nf.addEventListener('dragover',e=>{if(drag.kind!=='remtarget'){e.preventDefault();insAt=items.length;const p=newPh();tray.insertBefore(p,nf);}});
+  nf.onclick=()=>{const f={t:'folder',name:'Folder '+(items.filter(i=>i.t==='folder').length+1),icon:'folder',tint:'#3b5bdb',apps:[]};items.push(f);openFolderObj=f;focusName=true;render();};
+  tray.appendChild(nf);
+  // arrange the tray as a golden-ratio rectangle (recomputed on add/remove; stable during a drag)
+  const nn=tray.children.length;let bC=1,bD=1e9;
+  for(let c=1;c<=Math.max(1,nn);c++){const r=Math.ceil(nn/c),dd=Math.abs(c/r-1.618);if(dd<bD){bD=dd;bC=c;}}
+  tray.style.display='grid';tray.style.gridTemplateColumns='repeat('+bC+',118px)';tray.style.justifyContent='start';
+
+  const fp=document.getElementById('fpanel');fp.innerHTML='';
+  if(openFolderObj&&items.includes(openFolderObj)){const f=openFolderObj;
+    const nmi=document.createElement('input');nmi.className='nm';nmi.value=f.name;nmi.placeholder='Folder name';nmi.oninput=()=>{f.name=nmi.value;const t=[...document.querySelectorAll('.tray .folder .fname')][items.filter(x=>x.t==='folder').indexOf(f)];if(t)t.textContent=f.name;};fp.appendChild(nmi);
+    const l1=document.createElement('div');l1.className='lbl';l1.textContent='Icon';fp.appendChild(l1);
+    const gp=document.createElement('div');gp.className='picker';GLYPHS.forEach(g=>{const b=document.createElement('div');b.className='gly'+(f.icon===g?' on':'');b.innerHTML=icon(g,18);b.onclick=()=>{f.icon=g;render();};gp.appendChild(b);});fp.appendChild(gp);
+    const l2=document.createElement('div');l2.className='lbl';l2.textContent='Tint';fp.appendChild(l2);
+    const tp=document.createElement('div');tp.className='picker';TINTS.forEach(c=>{const s=document.createElement('div');s.className='sw'+(f.tint===c?' on':'');s.style.background=grad(c);s.onclick=()=>{f.tint=c;render();};tp.appendChild(s);});fp.appendChild(tp);
+    const g=document.createElement('div');g.className='fapps';
+    f.apps.forEach(id=>{const t=appTileEl(id,'folderOut');t.draggable=false;t.style.cursor='pointer';t.onclick=()=>{f.apps=f.apps.filter(x=>x!==id);items.push({t:'app',id});render();};g.appendChild(t);});
+    fp.appendChild(g);
+    fp.ondragover=e=>{if(drag.kind==='app'){e.preventDefault();fp.classList.add('drop');}};
+    fp.ondragleave=()=>fp.classList.remove('drop');
+    fp.ondrop=e=>{if(drag.kind==='app'){e.preventDefault();fp.classList.remove('drop');addToFolder(f,drag.id);render();}};
+    if(focusName){focusName=false;setTimeout(()=>{nmi.focus();nmi.select();},0);}
+  }
+
+  const h=document.getElementById('trash');h.innerHTML='';
+  const hg=document.createElement('div');hg.className='fapps';
+  hiddenIds.forEach(id=>{const t=appTileEl(id,'hidden');t.draggable=true;t.style.cursor='pointer';t.onclick=()=>{hiddenIds=hiddenIds.filter(x=>x!==id);items.push({t:'app',id});render();};hg.appendChild(t);});
+  h.appendChild(hg);
+}
+
+const tray=document.getElementById('tray');
+tray.addEventListener('dragover',e=>{if(drag.kind!=='remtarget')e.preventDefault();});
+tray.addEventListener('drop',e=>{e.preventDefault();if(drag.kind==='remtarget')return;
+  let target=insAt==null?items.length:insAt;
+  if((drag.src==='tray'&&drag.kind==='app')||drag.kind==='folder'){const from=drag.from;if(from==null||from<0){clrPh();return;}const moved=items[from];items.splice(from,1);if(from<target)target--;if(target>items.length)target=items.length;items.splice(target,0,moved);}
+  else if(drag.kind==='app'){removeAppEverywhere(drag.id);if(target>items.length)target=items.length;items.splice(target,0,{t:'app',id:drag.id});}
+  clrPh();render();});
+
+const hz=document.getElementById('trash');
+hz.addEventListener('dragover',e=>{e.preventDefault();hz.classList.add('drop');});
+hz.addEventListener('dragleave',()=>hz.classList.remove('drop'));
+hz.addEventListener('drop',e=>{e.preventDefault();hz.classList.remove('drop');
+  if(drag.kind==='remtarget'&&drag.btn!=null){const t=buttons[drag.btn].target;buttons[drag.btn].target=null;if(t)hiddenIds.push(t);render();return;}
+  if(drag.kind==='folder'){const f=items[drag.from];hiddenIds.push(...f.apps);items=items.filter(x=>x!==f);if(openFolderObj===f)openFolderObj=null;render();return;}
+  if(drag.kind==='app'){removeAppEverywhere(drag.id);hiddenIds.push(drag.id);render();}});
+
+document.body.addEventListener('dragover',e=>{if(drag.kind==='remtarget')e.preventDefault();});
+document.body.addEventListener('drop',e=>{if(drag.kind==='remtarget'&&drag.btn!=null){e.preventDefault();const t=buttons[drag.btn].target;buttons[drag.btn].target=null;if(t)items.push({t:'app',id:t});drag.btn=null;render();}});
+
+window.addEventListener('keydown',e=>{if(capturing===null||HTTP)return;e.preventDefault();buttons[capturing].code=e.keyCode||e.which;const i=capturing;capturing=null;render();document.getElementById('status').textContent=`Captured signal ${buttons[i].code} for ${buttons[i].btn}.`;});
+
+function buildConfig(){return{wallpaper:{type:'dynamic'},clock:{show:true,withDate:false,style:'engraved'},template:'center-grid',folderStyle:'geo',
+  quickAccess:buttons.map(b=>({code:b.code,button:b.btn,icon:b.txt,color:b.c,target:b.target})),
+  items:items.map(i=>i.t==='app'?{type:'app',id:i.id}:{type:'folder',name:i.name,icon:i.icon,tint:i.tint,apps:i.apps.slice()}),
+  hidden:hiddenIds.slice(),inputs:['HDMI_1','HDMI_2','HDMI_3','TV'],
+  // remote-key map for Input Hook (server merges it, preserving the Home/773 binding)
+  _keybinds:Object.fromEntries(buttons.filter(b=>b.target).map(b=>[String(b.code),{action:'launch',id:b.target}]))};}
+document.getElementById('save').onclick=async()=>{
+  if(HTTP){try{const r=await fetch('/api/save?pw='+encodeURIComponent(PW),{method:'POST',body:JSON.stringify(buildConfig())});
+    document.getElementById('status').textContent=r.ok?'Saved to the TV.':'Save failed';}catch(e){document.getElementById('status').textContent='Save failed';}return;}
+  document.getElementById('status').textContent='Saved (local preview — open from the TV to save).';};
+
+// load a saved config into the editor's working state
+function loadState(cfg){
+  if(cfg.items&&cfg.items.length)items=cfg.items.map(i=>i.type==='app'?{t:'app',id:i.id}:{t:'folder',name:i.name,icon:i.icon,tint:i.tint,apps:(i.apps||[]).slice()});
+  if(cfg.hidden)hiddenIds=cfg.hidden.slice();
+  if(cfg.quickAccess)cfg.quickAccess.forEach((q,i)=>{if(buttons[i]){buttons[i].code=q.code;buttons[i].target=q.target;}});
+}
+function autoPopItems(){const bound=new Set(buttons.map(b=>b.target).filter(Boolean)),hide=new Set(hiddenIds);
+  items=Object.keys(CAT).filter(id=>id.indexOf('__APP_BASE_ID__')!==0&&!bound.has(id)&&!hide.has(id)).sort((a,b)=>(CAT[a].nm||a).localeCompare(CAT[b].nm||b)).map(id=>({t:'app',id}));}
+
+(async()=>{
+  if(HTTP){
+    try{const apps=await api('/api/apps');(apps||[]).forEach(p=>{CAT[p.id]={nm:p.title,c:(CAT[p.id]&&CAT[p.id].c)||idColor(p.id),l:(CAT[p.id]&&CAT[p.id].l)||(p.title[0]||'?')};});}catch(e){}
+    let saved=null;try{saved=await api('/api/config');}catch(e){}
+    if(saved&&saved.items&&saved.items.length)loadState(saved); else autoPopItems();
+    render();return;
+  }
+  const r=await luna('luna://com.webos.applicationManager/listLaunchPoints',{});
+  if(r&&r.launchPoints){r.launchPoints.forEach(p=>{if(p.id.indexOf('__APP_BASE_ID__')===0)return;CAT[p.id]={nm:p.title,c:(CAT[p.id]&&CAT[p.id].c)||idColor(p.id),l:(CAT[p.id]&&CAT[p.id].l)||(p.title[0]||'?'),icon:p.icon};});render();}})();
+render();
+
+// auto-logout: when the ephemeral server is gone (popup closed on TV), show that the session ended
+if(HTTP){let dead=false;const hb=setInterval(()=>{if(dead)return;
+  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),1500);
+  fetch('/api/ping?pw='+PW,{signal:ac.signal,cache:'no-store'}).then(r=>{clearTimeout(to);if(!r.ok)throw 0;}).catch(()=>{clearTimeout(to);dead=true;clearInterval(hb);
+    // session gone: go back to an empty password prompt (reopening the popup on the TV gives a new one)
+    document.body.innerHTML='<div style="display:grid;place-items:center;height:100vh;background:#0a0f1a;color:#eef3fb;font-family:-apple-system,Segoe UI,Roboto,Arial">'+
+      '<form onsubmit="location=\'/?pw=\'+encodeURIComponent(document.getElementById(\'p\').value.toUpperCase());return false" style="text-align:center">'+
+      '<h2>Home editor</h2><p style="color:#8fa0b8">Enter the one-time password shown on the TV</p>'+
+      '<input id=p autofocus maxlength=6 autocapitalize=characters inputmode=latin oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,\'\');if(this.value.length===6)this.form.requestSubmit()" style="font-size:30px;letter-spacing:8px;text-align:center;text-transform:uppercase;width:210px;padding:10px;border-radius:10px;border:1px solid #334;background:#070b12;color:#fff">'+
+      '<br><button style="margin-top:16px;font-size:18px;padding:10px 22px;border:0;border-radius:10px;background:#5ea0ff;color:#06101f;font-weight:700">Open</button></form></div>';});},2000);}
+</script>
+</body>
+</html>

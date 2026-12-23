@@ -1,0 +1,31 @@
+# Dev Mode private key (re-downloadable from the TV's key server) — never committed
+webos_rsa
+*.key
+known_hosts
+raw_telnet.bin
+apps.json
+*.pem
+.env
+.env.*
+
+# Build artifacts
+*.ipk
+dist/
+ic/
+.rollup.cache/
+node_modules/
+
+# OS cruft
+.DS_Store
+
+# Private working notes (never published)
+*.local.md
+
+# Build output
+build/
+
+# Local list of terms that must never be published (see scripts/check.sh)
+.private-terms
+
+# Python bytecode
+__pycache__/
