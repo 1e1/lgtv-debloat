@@ -1,0 +1,15 @@
+{
+  "id": "__APP_ID__",
+  "version": "__APP_VERSION__",
+  "vendor": "__APP_VENDOR__",
+  "type": "web",
+  "main": "index.html",
+  "title": "__APP_TITLE__",
+  "icon": "icon.png",
+  "largeIcon": "icon.png",
+  "bgColor": "#0a0f1a",
+  "iconColor": "#5ea0ff",
+  "vendorUrl": "",
+  "disableBackHistoryAPI": true,
+  "splashBackground": "splash.jpg"
+}

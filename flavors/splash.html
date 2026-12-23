@@ -1,0 +1,26 @@
+<!doctype html>
+<!--
+  Source of each flavor's packaged splash image (flavors/<name>/splash.jpg): the wallpaper, the
+  flavor's icon in large, its title. Not shipped; the JPEGs are rendered once and committed.
+
+  To regenerate one: open this page at 1920x1080 with the flavor and its title in the URL, take a
+  screenshot, save it as a JPEG (quality ~80) to flavors/<name>/splash.jpg.
+
+      flavors/splash.html?flavor=standalone&title=MyHome%20Lite
+      flavors/splash.html?flavor=legacy&title=Home%20Lite
+-->
+<meta charset="utf-8">
+<style>
+  html,body{margin:0;height:100%}
+  body{background:radial-gradient(120% 95% at 80% 10%, rgba(170,185,215,.15), transparent 55%), linear-gradient(135deg, #20232f, #0c0e15 70%);
+    display:grid;place-items:center;font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  .w{text-align:center}
+  .w img{width:300px;height:300px;filter:drop-shadow(0 14px 30px rgba(0,0,0,.5))}
+  .w div{margin-top:34px;font-size:54px;font-weight:800;letter-spacing:3px;color:rgba(255,255,255,.82)}
+</style>
+<div class="w"><img id="i" alt=""><div id="t"></div></div>
+<script>
+  const q = new URLSearchParams(location.search);
+  document.getElementById('i').src = (q.get('flavor') || 'standalone') + '/icon.svg';
+  document.getElementById('t').textContent = q.get('title') || '';
+</script>
