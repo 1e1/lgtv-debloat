@@ -1,0 +1,20 @@
+{
+  "wallpaper": { "type": "dynamic" },
+  "clock": { "show": true, "withDate": false, "style": "engraved" },
+  "folderStyle": "geo",
+  "quickAccess": [
+    { "code": 1037, "button": "Netflix", "icon": "NETFLIX",     "color": "#e50914", "target": null },
+    { "code": 1042, "button": "Disney+", "icon": "Disney+",     "color": "#0e3a8a", "target": "com.webos.app.browser" },
+    { "code": 1038, "button": "Prime Video", "icon": "prime video", "color": "#00a8e1", "target": null },
+    { "code": 1044, "button": "Rakuten TV", "icon": "Rakuten TV", "color": "#bf0066", "target": "amazon.alexa.view" }
+  ],
+  "items": [
+    { "type": "app", "id": "com.webos.app.discovery" },
+    { "type": "app", "id": "com.webos.app.mediadiscovery" },
+    { "type": "app", "id": "com.webos.app.homeconnect" },
+    { "type": "folder", "name": "Tools", "icon": "tools", "tint": "#495057",
+      "apps": ["org.webosbrew.hbchannel", "org.webosbrew.inputhook"] }
+  ],
+  "hidden": ["com.webos.app.lgchannels", "com.webos.app.sportsteamsettings"],
+  "inputs": ["HDMI_1", "HDMI_2", "HDMI_3", "TV"]
+}

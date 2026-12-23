@@ -1,0 +1,40 @@
+name: Release
+
+# On a version tag, run the same `make release` as a developer would locally, then publish what it
+# put in dist/ (one IPK and one Homebrew manifest per flavor) as a GitHub Release.
+#
+# A tag with a hyphen (v0.2.0-rc.1) is published as a pre-release: it never becomes "latest", so
+# whoever follows releases/latest stays on the last stable version.
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: The tag must match app.env
+        run: |
+          . ./app.env
+          case "${GITHUB_REF_NAME}" in
+            "v${APP_VERSION}"|"v${APP_VERSION}"-*) ;;
+            *) echo "tag ${GITHUB_REF_NAME} does not match APP_VERSION=${APP_VERSION} in app.env"; exit 1 ;;
+          esac
+
+      - name: Check, test, build
+        run: make release TAG="${GITHUB_REF_NAME}"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PRE=""; case "${GITHUB_REF_NAME}" in *-*) PRE="--prerelease" ;; esac
+          gh release create "${GITHUB_REF_NAME}" dist/* --title "${GITHUB_REF_NAME}" --generate-notes ${PRE}
