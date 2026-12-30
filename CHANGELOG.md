@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-30
+
+### Fixed
+- An app installed after the layout was saved appeared nowhere: not on the Home, and not in the
+  editor either, so it could not even be added. It now joins the end of the grid, on the Home and
+  in the editor.
+
+### Added
+- `newApps` in the layout, and its checkbox in the editor ("Show newly installed apps on the
+  Home"): unticked, the grid stays exactly as saved and a new app waits in the editor's Hidden zone.
+
 ## [1.0.0] - 2026-12-30
 
 First version submitted to the webOS Homebrew Channel.

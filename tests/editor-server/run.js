@@ -17,9 +17,26 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'editor-test-'));
 const bin = path.join(tmp, 'bin'); fs.mkdirSync(bin);
 const LAYOUT = path.join(tmp, 'cfg', 'home.json'), KB = path.join(tmp, 'keybinds.json'), PW = path.join(tmp, 'editor.pw');
 const APPS = [[SELF, 'Home'], ['org.example.video', 'Video'], ['org.example.music', 'Music'], ['com.webos.app.browser', 'Web Browser']];
-fs.writeFileSync(path.join(bin, 'luna-send'),
-  '#!/bin/sh\ncase "$*" in *listLaunchPoints*) echo \'' +
-  JSON.stringify({ returnValue: true, launchPoints: APPS.map(([id, title]) => ({ id, title })) }) + '\' ;; *) echo \'{"returnValue":true}\' ;; esac\n', { mode: 0o755 });
+const lunaSend = apps => '#!/bin/sh\ncase "$*" in *listLaunchPoints*) echo \'' +
+  JSON.stringify({ returnValue: true, launchPoints: apps.map(([id, title]) => ({ id, title })) }) + '\' ;; *) echo \'{"returnValue":true}\' ;; esac\n';
+fs.writeFileSync(path.join(bin, 'luna-send'), lunaSend(APPS), { mode: 0o755 });
+// the same browsers as the navigation bench (tests/nav/run.py)
+function findBrowser() {
+  const cands = [process.env.CHROME, '/Applications/Chromium.app/Contents/MacOS/Chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'];
+  for (const c of cands) if (c && fs.existsSync(c)) return c;
+  for (const n of ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser']) {
+    const r = cp.spawnSync('sh', ['-c', 'command -v ' + n], { encoding: 'utf8' }); if (r.status === 0 && r.stdout.trim()) return r.stdout.trim();
+  }
+  return null;
+}
+// the page as the browser built it, once its scripts have run (virtual time lets its requests finish)
+function dumpDom(browser, url) {
+  const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'editor-dom-'));
+  const r = cp.spawnSync(browser, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-sandbox', '--user-data-dir=' + prof,
+    '--virtual-time-budget=5000', '--dump-dom', url], { encoding: 'utf8', timeout: 60000, maxBuffer: 16 * 1024 * 1024 });
+  fs.rmSync ? fs.rmSync(prof, { recursive: true, force: true }) : fs.rmdirSync(prof, { recursive: true });
+  return r.stdout || '';
+}
 fs.writeFileSync(KB, JSON.stringify({ '773': { action: 'launch', id: SELF }, '1037': { action: 'launch', id: 'org.example.video' } }));
 
 const PORT = 18600 + (process.pid % 1000);
@@ -29,7 +46,8 @@ const srv = cp.spawn(process.execPath, [path.join(stage, 'editor-server.js'), St
 
 function req(method, url, body) {
   return new Promise((res, rej) => {
-    const r = http.request({ host: '127.0.0.1', port: PORT, path: url, method }, m => {
+    // one connection per request: a kept-alive one would be closed by the server while the browser check runs
+    const r = http.request({ host: '127.0.0.1', port: PORT, path: url, method, agent: false }, m => {
       let d = ''; m.on('data', c => d += c); m.on('end', () => res({ status: m.statusCode, location: m.headers.location, body: d }));
     });
     r.on('error', rej); if (body) r.write(body); r.end();
@@ -80,6 +98,22 @@ const check = (name, ok, got) => results.push({ name, ok: !!ok, got });
   check('capture: the reported key code is relayed once', st.armed === false && st.code === 403, st);
 
   check('icons are public but only from the icon folder', (await get('/ic/..%2Feditor-server.js')).status === 404, (await get('/ic/..%2Feditor-server.js')).status);
+
+  // the page itself, opened in a headless browser against this backend: an app installed after the
+  // layout was saved (it is in the app list, nowhere in the layout) must show up, where the setting says
+  const browser = findBrowser();
+  if (!browser) check('editor page: a Chromium-family browser is needed (set CHROME)', false, 'none found');
+  else {
+    fs.writeFileSync(path.join(bin, 'luna-send'), lunaSend(APPS.concat([['org.example.late', 'Latecomer']])), { mode: 0o755 });
+    const zone = dom => { const at = s => dom.indexOf(s), i = at('data-id="org.example.late"');
+      return i < 0 ? 'absent' : i > at('id="trash"') ? 'hidden' : i > at('id="tray"') && i < at('id="fpanel"') ? 'grid' : 'elsewhere'; };
+    const box = dom => (/<input[^>]*id="newapps"[^>]*>/.exec(dom) || [''])[0];
+    let dom = dumpDom(browser, `http://127.0.0.1:${PORT}/?pw=ABC123`);
+    check('editor page: a newly installed app is offered in the grid by default', zone(dom) === 'grid' && /checked/.test(box(dom)), [zone(dom), box(dom)]);
+    fs.writeFileSync(LAYOUT, JSON.stringify(Object.assign({}, JSON.parse(fs.readFileSync(LAYOUT, 'utf8')), { newApps: 'hide' })));
+    dom = dumpDom(browser, `http://127.0.0.1:${PORT}/?pw=ABC123`);
+    check('editor page: with newApps "hide" it waits in the Hidden zone, and the setting shows unticked', zone(dom) === 'hidden' && box(dom) !== '' && !/checked/.test(box(dom)), [zone(dom), box(dom)]);
+  }
 
   fs.unlinkSync(PW);                         // what closing the popup does
   check('disarmed again: the API is refused', (await get('/api/apps?pw=ABC123')).status === 401, (await get('/api/apps?pw=ABC123')).status);

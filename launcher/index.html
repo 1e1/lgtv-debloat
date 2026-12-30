@@ -414,14 +414,14 @@ async function openPopup(){popupOpen=true;coachDone();
       if(st.armed)_capPending=true;   // capture requested (works for normal keys; special keys are intercepted by LG)
       if(_lastRev<0)_lastRev=st.rev; else if(st.rev!==_lastRev){_lastRev=st.rev;  // a save happened -> spinner, then repaint
         document.getElementById('spinner').classList.add('on');
-        loadConfig().then(c=>{if(c){CFG=c;cacheSet('lghome_cfg',c);if(!CFG.items||!CFG.items.length)autoPopulate();render();}}).catch(()=>{}).then(()=>document.getElementById('spinner').classList.remove('on'));}
+        loadConfig().then(c=>{if(c){CFG=c;if(!CFG.items||!CFG.items.length)autoPopulate();adoptNewApps();cacheSet('lghome_cfg',CFG);render();}}).catch(()=>{}).then(()=>document.getElementById('spinner').classList.remove('on'));}
     }).catch(()=>{});},500);}
 function closePopup(){popupOpen=false;document.getElementById('popup').classList.remove('on');
   clearInterval(_capTimer);_capPending=false;
   PLATFORM.stopEditor();                               // kill the server — nothing left running
   _pw=null;prepPopup();                                // prepare a fresh OTP/QR for next time
   // the editor may have just saved a new layout — reload and repaint the home
-  loadConfig().then(c=>{if(c){CFG=c;cacheSet('lghome_cfg',c);if(!CFG.items||!CFG.items.length)autoPopulate();render();}}).catch(()=>{});}
+  loadConfig().then(c=>{if(c){CFG=c;if(!CFG.items||!CFG.items.length)autoPopulate();adoptNewApps();cacheSet('lghome_cfg',CFG);render();}}).catch(()=>{});}
 
 // LG menu buttons → the matching system apps
 const MENU_APP={guide:'com.webos.app.livemenu',search:'com.webos.app.voice',settings:'com.palm.app.settings',notif:'com.webos.app.notificationcenter',account:'com.webos.app.membership'};
@@ -490,6 +490,16 @@ function autoPopulate(){ // default: show ALL installed apps (minus hidden, minu
   const bound=new Set((CFG.quickAccess||[]).map(q=>q.target).filter(Boolean)),hide=new Set(CFG.hidden||[]);
   CFG.items=Object.keys(LP).filter(id=>id.indexOf(APP_BASE)!==0&&!hide.has(id)&&!bound.has(id)) // never list ourselves
     .sort((a,b)=>(LP[a].title||a).localeCompare(LP[b].title||b)).map(id=>({type:'app',id}));}
+// Apps installed after the layout was saved are nowhere in it: neither placed, nor hidden, nor on a
+// key — so they could not be seen, nor even added from the editor. Unless the layout says
+// `newApps:"hide"` (the grid then stays exactly as saved), they join the end of the grid; the owner
+// places or hides them in the editor afterwards. This adds no work at start: the app list is read
+// anyway, ids are compared, and the screen is rebuilt only if an app was really added.
+function adoptNewApps(){if(CFG.newApps==='hide'||!CFG.items)return;
+  const used=new Set(CFG.hidden||[]);(CFG.quickAccess||[]).forEach(q=>{if(q.target)used.add(q.target);});
+  CFG.items.forEach(i=>{if(i.type==='app')used.add(i.id);else(i.apps||[]).forEach(a=>used.add(a));});
+  Object.keys(LP).filter(id=>id.indexOf(APP_BASE)!==0&&!used.has(id)).sort((a,b)=>(LP[a].title||a).localeCompare(LP[b].title||b))
+    .forEach(id=>CFG.items.push({type:'app',id}));}
 const loadConfig=()=>PLATFORM.readLayout();    // the layout saved by the editor, or null
 const loadBinds=()=>PLATFORM.readKeyBinds();   // what LG Input Hook really launches
 function cacheGet(k){try{return JSON.parse(localStorage.getItem(k)||'null');}catch(e){return null;}}
@@ -517,6 +527,7 @@ async function boot(){
     }
     COACH = !saved && !cacheGet('lghome_coach');   // first run -> point at the Customize button
     if(!CFG.items||!CFG.items.length)autoPopulate();
+    adoptNewApps();
     cacheSet('lghome_cfg',CFG);
     render();
     loadInputs().then(applyInputLabels).catch(()=>{});   // real input names (e.g. soundbar on HDMI 2), in place

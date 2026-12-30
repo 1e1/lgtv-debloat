@@ -187,6 +187,7 @@ editor. Without one it lists every installed app and reads the shortcut keys fro
 | `wallpaper` | object | `{ "type": "dynamic" \| "gradient" \| "jpg", … }`. `dynamic` = procedural (season/time/angle). |
 | `clock` | object | `{ "show": bool, "withDate": bool, "style": "engraved" }`. |
 | `folderStyle` | string | Reserved (not read yet): folders always open as a window. |
+| `newApps` | `"show"` or `"hide"` | What happens to an app installed after the layout was saved. `"show"` (default): it joins the end of the grid. `"hide"`: the grid stays exactly as saved and the app waits in the editor's Hidden zone. A checkbox in the editor. |
 | `quickAccess` | array | Remote shortcut bindings: `{ "code": <keycode>, "button": "Netflix", "icon": "NETFLIX", "color": "#e50914", "target": "<appId>" }`. `target: null` = unassigned. |
 | `items` | array | Ordered center grid. Each entry is either `{ "type": "app", "id": "<appId>" }` or `{ "type": "folder", "name": "...", "icon": "...", "tint": "#...", "apps": ["<appId>", …] }`. |
 | `hidden` | array | App IDs hidden from the grid. |

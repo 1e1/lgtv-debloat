@@ -38,7 +38,7 @@ KEYS = [(1037, 'Netflix', 'NETFLIX', '#e50914'), (1042, 'Disney+', 'Disney+', '#
         (1038, 'Prime Video', 'prime video', '#00a8e1'), (1044, 'Rakuten TV', 'Rakuten', '#bf0066')]  # 'Rakuten': a stale saved label
 
 def lp(pairs): return [dict(id=i, title=t) for i, t in pairs]
-def home(targets):
+def home(targets, hide=()):
     return dict(wallpaper=dict(type='dynamic'), clock=dict(show=True, withDate=False, style='engraved'),
                 quickAccess=[dict(code=c, button=b, icon=i, color=col, target=t) for (c, b, i, col), t in zip(KEYS, targets)],
                 items=[dict(type='app', id='org.example.radio'), dict(type='app', id='org.example.photos'),
@@ -46,7 +46,7 @@ def home(targets):
                        dict(type='folder', name='Tools', icon='tools', tint='#495057',
                             apps=['com.webos.app.discovery', 'org.webosbrew.hbchannel', 'org.webosbrew.inputhook']),
                        dict(type='app', id='amazon.alexa.view')],
-                hidden=['com.webos.app.sportsteamsettings', 'com.webos.app.mediadiscovery', 'com.webos.app.homeconnect'],
+                hidden=['com.webos.app.sportsteamsettings', 'com.webos.app.mediadiscovery', 'com.webos.app.homeconnect'] + list(hide),
                 inputs=['HDMI_1', 'HDMI_2', 'HDMI_3', 'TV'])
 
 A1, A2, A3, A4, FOLD, A6 = 'app:org.example.radio', 'app:org.example.photos', 'app:com.webos.app.lgchannels', 'app:com.webos.app.browser', 'folder:4', 'app:amazon.alexa.view'
@@ -105,7 +105,8 @@ def scenarios(self_id, flavor):
       ['center: up -> nearest top button (right)', HDASH, ['Up'], ['m:guide']],
      ], ring=None, selfId=self_id, coach=True, defaultFocus=HDASH, ragged=True),
      # 2 of the 4 remote keys assigned, and the direct launch call refused by the TV
-     'partial': dict(lp=lp(STOCK + EXTRA + me), home=home([None, 'org.example.video', None, 'org.example.kids']), binds={}, tests=[
+     # (the two apps no longer on a key are hidden, so the grid is the same 3x2 as in 'configured')
+     'partial': dict(lp=lp(STOCK + EXTRA + me), home=home([None, 'org.example.video', None, 'org.example.kids'], hide=['org.example.music', 'org.example.news']), binds={}, tests=[
       ['2 of 4 assigned: Account down -> first available', 'm:account', ['Down'], [S1]],
       ['2 of 4 assigned: up from first available -> Account', S1, ['Up'], ['m:account']],
       ['2 of 4 assigned: down skips the empty slot, bottom stays', S1, ['Down', 'Down'], [S4, S4]],
@@ -246,6 +247,14 @@ setTimeout(async()=>{const M=window.__M__,out=[];
    setFocus(t[6]);key('ArrowRight');const a=t.indexOf(cur);setFocus(t[6]);key('ArrowUp');const b=t.indexOf(cur);
    push('short last row (7 apps = 4 + 3): right from its end goes to the tile above on the right, up goes straight up',t.length===7&&a===3&&b===2,[t.length,a,b],[7,3,2]);
    CFG.items=keep;render();}
+  if(M.home){const keep=CFG.items.slice(),n=keep.length;LP['org.example.late']={title:'Latecomer'};   // installed after the layout was saved
+   const has=typeof adoptNewApps==='function';if(has)adoptNewApps();render();
+   push('new app: installed after the layout was saved, it joins the end of the grid',has&&!!q('app:org.example.late')&&CFG.items.length===n+1&&CFG.items[n].id==='org.example.late',[has,CFG.items.length],[true,n+1]);
+   if(has)adoptNewApps();
+   push('new app: it is added once',CFG.items.length===n+1,CFG.items.length,n+1);
+   CFG.items=keep.slice();CFG.newApps='hide';if(has)adoptNewApps();render();
+   push('new app: with newApps set to "hide", the grid stays exactly as saved',has&&!q('app:org.example.late')&&CFG.items.length===n,[CFG.items.length],[n]);
+   delete CFG.newApps;delete LP['org.example.late'];CFG.items=keep;render();}
   if(M.gone){setFocus(q(M.gone),true);CFG.items=CFG.items.filter(i=>('app:'+i.id)!==M.gone);render();
    push('a repaint that removes the focused app falls back to a live tile',cur.isConnected&&cur.classList.contains('focus'),cur.dataset.act,'any live element');}
  }catch(e){push('driver error',false,String(e&&e.stack||e));}

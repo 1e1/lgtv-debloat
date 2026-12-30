@@ -12,6 +12,7 @@
   .header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:6px}
   h1{font-size:18px;margin:0}
   h2{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin:22px 0 8px}
+  .opt{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--muted);margin-top:8px;cursor:pointer}
   .saveic{width:44px;height:44px;border-radius:12px;background:var(--accent);color:#06101f;display:grid;place-items:center;cursor:pointer;border:none;flex:0 0 auto}
   .tile{width:116px;height:74px;border-radius:14px;display:grid;place-items:center;color:#fff;border:1px solid rgba(255,255,255,.15);
     position:relative;cursor:grab;user-select:none;overflow:hidden}
@@ -71,7 +72,8 @@
 
   <div class="split" style="margin-top:12px">
     <div class="half"><h2>Folder</h2><div class="panel" id="fpanel"></div></div>
-    <div class="half"><h2>Hidden</h2><div class="panel" id="trash"></div></div>
+    <div class="half"><h2>Hidden</h2><div class="panel" id="trash"></div>
+      <label class="opt"><input type="checkbox" id="newapps" checked> Show newly installed apps on the Home</label></div>
   </div>
   <div class="status" id="status"></div>
 
@@ -236,7 +238,7 @@ window.addEventListener('keydown',e=>{if(capturing===null||HTTP)return;e.prevent
 function buildConfig(){return{wallpaper:{type:'dynamic'},clock:{show:true,withDate:false,style:'engraved'},template:'center-grid',folderStyle:'geo',
   quickAccess:buttons.map(b=>({code:b.code,button:b.btn,icon:b.txt,color:b.c,target:b.target})),
   items:items.map(i=>i.t==='app'?{type:'app',id:i.id}:{type:'folder',name:i.name,icon:i.icon,tint:i.tint,apps:i.apps.slice()}),
-  hidden:hiddenIds.slice(),inputs:['HDMI_1','HDMI_2','HDMI_3','TV'],
+  hidden:hiddenIds.slice(),newApps,inputs:['HDMI_1','HDMI_2','HDMI_3','TV'],
   // remote-key map for Input Hook (server merges it, preserving the Home/773 binding)
   _keybinds:Object.fromEntries(buttons.filter(b=>b.target).map(b=>[String(b.code),{action:'launch',id:b.target}]))};}
 document.getElementById('save').onclick=async()=>{
@@ -248,17 +250,28 @@ document.getElementById('save').onclick=async()=>{
 function loadState(cfg){
   if(cfg.items&&cfg.items.length)items=cfg.items.map(i=>i.type==='app'?{t:'app',id:i.id}:{t:'folder',name:i.name,icon:i.icon,tint:i.tint,apps:(i.apps||[]).slice()});
   if(cfg.hidden)hiddenIds=cfg.hidden.slice();
+  newApps=cfg.newApps==='hide'?'hide':'show';
   if(cfg.quickAccess)cfg.quickAccess.forEach((q,i)=>{if(buttons[i]){buttons[i].code=q.code;buttons[i].target=q.target;}});
 }
+// What to do with an app installed after the layout was saved: 'show' adds it to the grid (here and
+// on the Home), 'hide' leaves the Home as saved and makes the app wait in the Hidden zone.
+let newApps='show';const INSTALLED=new Set();
+function adoptNew(){const used=new Set(hiddenIds);buttons.forEach(b=>{if(b.target)used.add(b.target);});
+  items.forEach(i=>{if(i.t==='app')used.add(i.id);else i.apps.forEach(a=>used.add(a));});
+  [...INSTALLED].filter(id=>id.indexOf('__APP_BASE_ID__')!==0&&!used.has(id)).sort((a,b)=>(meta(a).nm||a).localeCompare(meta(b).nm||b))
+    .forEach(id=>{if(newApps==='hide')hiddenIds.push(id);else items.push({t:'app',id});});}
+function showNewApps(){const el=document.getElementById('newapps');el.checked=newApps!=='hide';el.toggleAttribute('checked',newApps!=='hide');}
+document.getElementById('newapps').addEventListener('change',e=>{newApps=e.target.checked?'show':'hide';showNewApps();
+  document.getElementById('status').textContent=newApps==='hide'?'New apps will wait in the Hidden zone: the Home stays as you saved it.':'New apps will be added at the end of the Home grid.';});
 function autoPopItems(){const bound=new Set(buttons.map(b=>b.target).filter(Boolean)),hide=new Set(hiddenIds);
   items=Object.keys(CAT).filter(id=>id.indexOf('__APP_BASE_ID__')!==0&&!bound.has(id)&&!hide.has(id)).sort((a,b)=>(CAT[a].nm||a).localeCompare(CAT[b].nm||b)).map(id=>({t:'app',id}));}
 
 (async()=>{
   if(HTTP){
-    try{const apps=await api('/api/apps');(apps||[]).forEach(p=>{CAT[p.id]={nm:p.title,c:(CAT[p.id]&&CAT[p.id].c)||idColor(p.id),l:(CAT[p.id]&&CAT[p.id].l)||(p.title[0]||'?')};});}catch(e){}
+    try{const apps=await api('/api/apps');(apps||[]).forEach(p=>{INSTALLED.add(p.id);CAT[p.id]={nm:p.title,c:(CAT[p.id]&&CAT[p.id].c)||idColor(p.id),l:(CAT[p.id]&&CAT[p.id].l)||(p.title[0]||'?')};});}catch(e){}
     let saved=null;try{saved=await api('/api/config');}catch(e){}
-    if(saved&&saved.items&&saved.items.length)loadState(saved); else autoPopItems();
-    render();return;
+    if(saved&&saved.items&&saved.items.length){loadState(saved);adoptNew();} else autoPopItems();
+    showNewApps();render();return;
   }
   const r=await luna('luna://com.webos.applicationManager/listLaunchPoints',{});
   if(r&&r.launchPoints){r.launchPoints.forEach(p=>{if(p.id.indexOf('__APP_BASE_ID__')===0)return;CAT[p.id]={nm:p.title,c:(CAT[p.id]&&CAT[p.id].c)||idColor(p.id),l:(CAT[p.id]&&CAT[p.id].l)||(p.title[0]||'?'),icon:p.icon};});render();}})();
